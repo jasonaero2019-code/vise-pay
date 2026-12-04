@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vise Pay</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#fbeceb">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vise Pay">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE: practical shift-worker tool, phone first.
+   IDEA: the crew rota and the pay docket in one pocket app.
+   PICTURE: month grid of day/night shifts; big yellow pay total.
+   COLOUR and TYPE: day-shift amber, night-shift blue, grey off days; Barlow Condensed + Barlow.
+   LAYOUT: one 460px column, two tabs (Calendar, Pay) sharing the month. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f5f7,#11161b);--surface:light-dark(#fff,#1a2128);--fg:light-dark(#1b232b,#e8edf1);
+  --muted:light-dark(#66727e,#95a1ad);--line:light-dark(#dde2e7,#2b343d);--off:light-dark(#e9edf0,#222a32);
+  --day:light-dark(#f7c873,#d9a548);--day-ink:light-dark(#3b2a06,#1d1404);
+  --night:light-dark(#3d63b8,#5b83d9);--night-ink:light-dark(#fff,#0b1220);
+  --bh:light-dark(#0f8a5f,#3fc48f);--bh-ink:light-dark(#fff,#06281b);--ot:light-dark(#c2410c,#fb923c);--hol:light-dark(#7c3aed,#a78bfa);
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;--body:"Barlow",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);overflow-x:clip}
+[hidden]{display:none!important}
+.wrap{max-width:460px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font:700 34px/1 var(--display);margin:0}
+h1 small{display:block;font:500 13px var(--body);color:var(--muted);margin-top:4px}
+h2{font:600 22px/1.1 var(--display);margin:0}
+.seg{display:flex;background:var(--off);border-radius:10px;padding:3px;gap:2px}
+.seg button{font:600 17px var(--display);min-height:38px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgb(0 0 0/.12)}
+.tabs{position:sticky;top:0;z-index:5;padding:6px 0;background:var(--bg)}
+.tabs .seg button{flex:1;font-size:19px;min-height:44px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--night);outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
+.row{display:flex;align-items:center;gap:12px}
+.chip{flex:none;width:42px;height:42px;border-radius:10px;display:grid;place-items:center;font:700 18px var(--display)}
+.chip.d{background:var(--day);color:var(--day-ink)}.chip.n{background:var(--night);color:var(--night-ink)}.chip.o{background:var(--off);color:var(--muted)}
+.label{font-size:13px;color:var(--muted);font-weight:600}
+.big{font:600 22px/1.15 var(--display)}
+.sub{color:var(--muted);font-size:14px}
+hr{border:0;border-top:1px solid var(--line);margin:0}
+.monthbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nav{display:flex;gap:6px}
+.nav button{height:40px;min-width:40px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:600 14px var(--body);cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.dow{text-align:center;font:600 15px var(--display);color:var(--muted)}
+.cell{aspect-ratio:1/1.05;border-radius:8px;background:var(--off);position:relative;display:grid;place-items:center;font:500 21px var(--display);font-variant-numeric:tabular-nums;border:0;color:var(--fg);cursor:pointer;padding:0}
+.cell.blank{background:transparent;cursor:default}
+.cell.D{background:var(--day);color:var(--day-ink)}.cell.N{background:var(--night);color:var(--night-ink)}
+.cell.S{background:linear-gradient(90deg,var(--off) 50%,var(--night) 50%)}
+.cell.E{background:linear-gradient(90deg,var(--night) 50%,var(--off) 50%)}
+.cell.S span,.cell.E span{background:var(--surface);color:var(--fg);border-radius:6px;padding:0 5px;line-height:1.2}
+.cell.today{outline:3px solid var(--fg);outline-offset:-3px}
+.cell.sel{outline:3px solid var(--ot);outline-offset:-3px}
+.cell.bh{box-shadow:inset 0 -6px 0 var(--bh)}
+.cell .tg{position:absolute;top:3px;right:3px;font:700 9px/1.2 var(--body);border-radius:4px;padding:1px 3px}
+.cell .tg.b{background:var(--bh);color:var(--bh-ink)}
+.cell .tg.o{background:var(--ot);color:#fff;left:3px;right:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:18px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+.cell .tg.h{background:var(--hol);color:#fff;top:auto;bottom:3px;left:3px;right:auto}
+.cell.lv{box-shadow:inset 0 0 0 3px var(--hol)}.cell.bh.lv{box-shadow:inset 0 -6px 0 var(--bh),inset 0 0 0 3px var(--hol)}
+.lh{background:var(--hol)}
+.hl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hl li{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.hl .dt{font:600 18px var(--display)}
+td.m{font-weight:600}
+tr.cur td{color:var(--hol);font-weight:700}
+.ld{background:var(--day)}.ln{background:var(--night)}.lb{background:var(--bh)}.lo{background:var(--ot)}
+.hols ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hols li{display:flex;align-items:center;gap:10px}
+.hols .dt{flex:none;width:70px;font:600 17px var(--display);color:var(--bh)}
+.tag{flex:none;font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px}
+.tag.d{background:var(--day);color:var(--day-ink)}.tag.n{background:var(--night);color:var(--night-ink)}.tag.o{background:var(--off);color:var(--muted)}
+.totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.totals div{background:var(--surface);padding:12px;display:grid;gap:2px}
+.totals b{font:600 26px var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.foot,.note{font-size:13px;color:var(--muted);line-height:1.5;margin:0}
+.in{display:flex;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:8px;height:44px;padding:0 10px}
+.in:focus-within{border-color:var(--night)}
+.in span{color:var(--muted);white-space:nowrap}
+.in input{border:0;background:transparent;color:var(--fg);font:600 16px var(--body);width:100%;text-align:right;outline:0;padding:0 4px}
+.field{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:10px;align-items:center}
+.field label{font-weight:600}.field small{display:block;color:var(--muted);font-weight:400;font-size:13px}
+.fixed div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.fixed div:last-child{border-bottom:0}.fixed span{color:var(--muted)}.fixed b{white-space:nowrap}
+.btn{font:700 16px var(--body);min-height:46px;padding:0 18px;border:2px solid var(--fg);background:var(--surface);color:var(--fg);border-radius:10px;cursor:pointer}
+.btn.primary{background:var(--fg);color:var(--bg)}
+.small{font:600 14px var(--body);min-height:44px;padding:0 12px;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:8px;cursor:pointer}
+.total{background:var(--day);color:var(--day-ink);border-radius:14px;padding:18px}
+.total .bigpay{font:700 clamp(40px,12vw,56px)/1 var(--display);white-space:nowrap}
+.total .lbl{font-weight:600}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--off)}
+.bar div{height:100%}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:8px 0;border-top:1px solid var(--line)}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-left:10px}
+tr.sum td{font-weight:700;border-top:2px solid var(--fg)}
+.ent{background:var(--bg);border-radius:10px;padding:12px;display:grid;gap:10px}
+.ent .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ent .when{font:600 19px var(--display)}
+.ent .pay{font:700 22px var(--display);white-space:nowrap}
+.ent .mid{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:10px}
+.ent .seg button{flex:1;font-size:16px}
+.ent .bot{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+.ent input[type=date]{font:600 15px var(--body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;height:44px;padding:0 8px}
+.empty{color:var(--muted);text-align:center;padding:8px 0}
+.grand{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.grand b{font:700 clamp(26px,8vw,34px) var(--display);white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){.bar div{transition:width .3s ease}}
+
+/* Soft red background preview */
+:root{--bg:light-dark(#fbeceb,#1c1312);--line:light-dark(#efdcda,#3a2b2a)}
+.tabs{background:var(--bg)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title">C Shift<small>Vise Pay · 12-hour shift rota</small></h1>
+    <div class="seg" role="group" aria-label="Shift" id="crews">
+      <button type="button" data-crew="A">A</button><button type="button" data-crew="B">B</button><button type="button" data-crew="C">C</button><button type="button" data-crew="D">D</button>
+    </div>
+  </header>
+
+  <div class="tabs"><div class="seg" role="group" aria-label="View">
+    <button type="button" id="tabCal" aria-pressed="true">Calendar</button>
+    <button type="button" id="tabPay" aria-pressed="false">Pay</button>
+    <button type="button" id="tabHol" aria-pressed="false">Holidays</button>
+  </div></div>
+
+  <div class="monthbar" id="monthbar">
+    <h2 id="month">–</h2>
+    <div class="nav">
+      <button type="button" id="prev" aria-label="Previous month">‹</button>
+      <button type="button" id="today">Today</button>
+      <button type="button" id="next" aria-label="Next month">›</button>
+    </div>
+  </div>
+
+  <!-- CALENDAR -->
+  <div id="viewCal" style="display:grid;gap:16px">
+    <section class="card" aria-live="polite">
+      <div class="row"><div class="chip o" id="nowChip">–</div><div><div class="label">Right now</div><div class="big" id="nowText">–</div><div class="sub" id="nowSub"></div></div></div>
+      <hr>
+      <div class="row"><div class="chip o" id="nextChip">–</div><div><div class="label">Next shift</div><div class="big" id="nextText">–</div><div class="sub" id="nextSub"></div></div></div>
+    </section>
+
+    <div class="grid" id="grid"></div>
+    <div class="legend">
+      <span><i class="ld"></i>Day 07–19</span><span><i class="ln"></i>Night</span>
+      <span><i class="lb"></i>Bank holiday</span><span><i class="lo"></i>Overtime</span><span><i class="lh"></i>Holiday</span>
+    </div>
+
+    <section class="card" id="dayPanel">
+      <div class="row" style="justify-content:space-between"><div class="label">Tap days to select · book holiday or add overtime</div><button type="button" class="small" id="dayClear" hidden>Clear</button></div>
+      <div id="dayInfo" class="sub">No day selected.</div>
+      <div id="dayHol" hidden style="display:grid;gap:10px">
+        <span id="dayHolTxt" class="sub"></span>
+        <div class="row" style="flex-wrap:wrap"><button type="button" class="btn" id="dayHolBook" style="background:var(--hol);color:#fff;border-color:var(--hol)"></button><button type="button" class="btn" id="dayHolRm"></button></div>
+        <hr>
+      </div>
+      <div id="dayAdd" hidden>
+        <div class="field"><label for="dayHrs">Overtime hours<small>Per day selected</small></label><div class="in"><input id="dayHrs" type="number" inputmode="decimal" step="0.5" min="0" value="12"><span>hrs</span></div></div>
+        <div class="row" style="margin-top:10px;justify-content:space-between"><b id="dayPay"></b><button type="button" class="btn primary" id="dayAddBtn">Add overtime</button></div>
+      </div>
+    </section>
+
+    <section class="card hols" id="hols" hidden>
+      <span class="label">Bank holidays this month</span>
+      <ul id="holList"></ul>
+    </section>
+
+    <section class="totals" aria-label="Month totals">
+      <div><span class="label">Day shifts</span><b id="tDays">0</b></div>
+      <div><span class="label">Night shifts</span><b id="tNights">0</b></div>
+      <div><span class="label">Rota hours</span><b id="tHours">0</b></div>
+      <div><span class="label">Overtime hours</span><b id="tOt">0</b></div>
+      <div><span class="label">Holiday shifts</span><b id="tHolM">0</b></div>
+      <div><span class="label" id="tHolLeftLbl">Holiday left</span><b id="tHolLeft">0</b></div>
+    </section>
+    <p class="foot">Shifts counted by the date they start. Pattern repeats every 8 weeks.</p>
+  </div>
+
+  <!-- HOLIDAYS -->
+  <div id="viewHol" hidden style="display:grid;gap:16px">
+    <div class="monthbar">
+      <h2 id="holYear">–</h2>
+      <div class="nav"><button type="button" id="yPrev" aria-label="Previous year">‹</button><button type="button" id="yNow">This year</button><button type="button" id="yNext" aria-label="Next year">›</button></div>
+    </div>
+    <section class="total" style="background:var(--hol);color:#fff">
+      <div class="lbl">Holiday left</div>
+      <div class="bigpay" id="hLeft">–</div>
+      <div style="margin-top:6px" id="hLeftSub"></div>
+    </section>
+    <section class="card">
+      <div class="field"><label for="hAllow">Holiday hours for the year<small>Your full allowance</small></label><div class="in"><input id="hAllow" type="number" inputmode="decimal" step="0.5" min="0" placeholder="0"><span>hrs</span></div></div>
+      <section class="totals">
+        <div><span class="label">Allowance</span><b id="hA">0</b></div>
+        <div><span class="label">Taken so far</span><b id="hT">0</b></div>
+        <div><span class="label">Booked ahead</span><b id="hB">0</b></div>
+        <div><span class="label">Shifts left</span><b id="hS">0</b></div>
+      </section>
+    </section>
+    <section class="card">
+      <h2>By month</h2>
+      <table><thead><tr><td class="label">Month</td><td class="n label">Shifts</td><td class="n label">Hours</td><td class="n label">Hours left</td></tr></thead><tbody id="hMonths"></tbody></table>
+    </section>
+    <section class="card">
+      <h2>Booked holidays</h2>
+      <ul class="hl" id="hList"></ul>
+      <p class="note">To book, go to Calendar and tap a day or night shift. Each shift uses 12 hours. If 24 Dec is on your rota it uses 12 hours; 25 Dec uses 4 hours (company gives 8). Bank holidays on your rota count as worked, with extra pay, unless you book them as holiday. Holiday pay is the same as a normal shift.</p>
+    </section>
+  </div>
+
+  <!-- PAY -->
+  <div id="viewPay" hidden style="display:grid;gap:16px">
+    <section class="total">
+      <div class="lbl" id="grandLbl">This month incl. overtime</div>
+      <div class="bigpay" id="grand"></div>
+      <table style="margin-top:10px;font-size:15px"><tbody>
+        <tr><td style="border-color:rgb(0 0 0/.15)">Normal monthly pay</td><td class="n" style="border-color:rgb(0 0 0/.15)" id="tm"></td></tr>
+        <tr><td style="border-color:rgb(0 0 0/.15)">Overtime</td><td class="n" style="border-color:rgb(0 0 0/.15)" id="tOtPay"></td></tr>
+        <tr><td style="border-color:rgb(0 0 0/.15)" id="tBhLbl">Bank holiday extra</td><td class="n" style="border-color:rgb(0 0 0/.15)" id="tBhPay"></td></tr>
+      </tbody></table>
+      <div style="margin-top:6px;font-size:14px">Normal pay per year <b id="ta"></b></div>
+    </section>
+
+    <section class="card">
+      <h2 id="yrTitle">Year gross pay</h2>
+      <div class="grand"><span>Total for the year</span><b id="yrTotal"></b></div>
+      <div class="scroll"><table><thead><tr><td class="label">Month</td><td class="n label">Overtime</td><td class="n label">Bank hol.</td><td class="n label">Total</td></tr></thead><tbody id="yrRows"></tbody></table></div>
+      <p class="note">Normal pay every month, plus overtime you've logged and bank holiday extra from your rota. Uses your current hourly rate. Gross, before tax, USC and PRSI. Use ‹ › to change month or year.</p>
+    </section>
+
+    <section class="card" id="bhCard" hidden>
+      <h2>Bank holidays this month</h2>
+      <ul class="hl" id="bhList"></ul>
+      <p class="note">Double pay for the hours on the bank holiday: you get your normal pay plus the same again, with the <span class="saTxt">33</span>% allowance.</p>
+    </section>
+
+    <section class="card">
+      <h2>Overtime this month</h2>
+      <div id="otList"></div>
+      <button class="btn" id="addOt" type="button">+ Add overtime</button>
+      <div class="grand"><span>Overtime total</span><b id="otTotal"></b></div>
+      <p class="note" id="otRule">Weekday or Saturday: first 4 hours at 1.5×, then 2×. Sunday or bank holiday: every hour at 2×. 33% shift allowance on top.</p><p class="note"> Gross pay, before tax, USC and PRSI.</p>
+    </section>
+
+    <section class="card">
+      <h2>Base pay</h2>
+      <div class="field"><label for="hr">Hourly rate<small>Edit this or the yearly figure</small></label><div class="in"><span>€</span><input id="hr" type="number" inputmode="decimal" step="0.01" min="0"></div></div>
+      <div class="field"><label for="yr">Yearly base pay<small>Before bonus and allowance</small></label><div class="in"><span>€</span><input id="yr" type="number" inputmode="decimal" step="1" min="0"></div></div>
+      <div class="bar" id="bar" aria-hidden="true"></div>
+      <div class="legend" id="legend"></div>
+      <table><tbody id="rows"></tbody></table>
+      <div class="row" style="justify-content:space-between;margin-top:6px"><div class="label">Pay settings</div><button type="button" class="small" id="fixEdit">Edit</button></div>
+      <div class="fixed" id="fixView"></div>
+      <div id="fixForm" hidden style="display:grid;gap:8px"></div>
+      <div class="row" id="fixBtns" hidden style="flex-wrap:wrap"><button type="button" class="btn primary" id="fixDone">Done</button><button type="button" class="small" id="fixReset">Reset to 169 / 13 / 1.5 / 33%</button></div>
+      <button class="small" id="reset" type="button">Reset hourly rate to €10</button>
+    </section>
+  </div>
+</div>
+
+<script>
+{
+// ---------- rota ----------
+const PATTERN={A:"-DD--DDD--DD---DD--DDD--DD--SNE-SNNE-SNE--SNE-SNNE-SNE--",B:"SNE-SNNE-SNE--SNE-SNNE-SNE---DD--DDD--DD---DD--DDD--DD--",C:"E--DD---DD--DDD--DD---DD--DDD-SNE--SNE-SNNE-SNE--SNE-SNN",D:"D-SNE--SNE-SNNE-SNE--SNE-SNNE--DD---DD--DDD--DD---DD--DD"};
+const ZERO=Date.UTC(2005,9,10),DAY_MS=864e5;
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let crew=store.get("crewSel","C");if(!PATTERN[crew])crew="C";
+function code(d){const i=Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-ZERO)/DAY_MS);return PATTERN[crew][((i%56)+56)%56]}
+function startsOn(d){const c=code(d);return c==="D"?"day":(c==="S"||c==="N")?"night":null}
+function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}
+const fmtDay=d=>d.toLocaleDateString("en-IE",{weekday:"short",day:"numeric",month:"short"});
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const fromIso=s=>{const[y,m,d]=String(s).split("-").map(Number);return new Date(y,(m||1)-1,d||1)};
+function nthMonday(y,m,n){const d=new Date(y,m,1);d.setDate(1+((8-d.getDay())%7)+(n-1)*7);return d}
+function lastMonday(y,m){const d=new Date(y,m+1,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d}
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);return new Date(y,Math.floor((h+l-7*m+114)/31)-1,((h+l-7*m+114)%31)+1)}
+const holCache={};
+function holidays(y){if(holCache[y])return holCache[y];const f1=new Date(y,1,1);const br=y>=2023?(f1.getDay()===5?f1:nthMonday(y,1,1)):null;
+  const list=[[new Date(y,0,1),"New Year's Day"],br&&[br,"St Brigid's Day"],[new Date(y,2,17),"St Patrick's Day"],[addDays(easter(y),1),"Easter Monday"],[nthMonday(y,4,1),"May bank holiday"],[nthMonday(y,5,1),"June bank holiday"],[nthMonday(y,7,1),"August bank holiday"],[lastMonday(y,9),"October bank holiday"],[new Date(y,11,25),"Christmas Day"],[new Date(y,11,26),"St Stephen's Day"]].filter(Boolean);
+  const map={};list.forEach(([d,n])=>map[d.toDateString()]=n);return holCache[y]=map}
+const holidayName=d=>holidays(d.getFullYear())[d.toDateString()];
+const workTxt=d=>({D:["d","Day 07–19"],S:["n","Night from 19:00"],E:["n","Night until 07:00"],N:["n","Night 00–07 + from 19:00"],"-":["o","Off"]})[code(d)];
+
+// ---------- pay ----------
+const FIXDEF={mh:169,bh:13,bm:1.5,sa:33,o1:1.5,o2:2,ot:4};
+const FIXINFO=[["mh","Monthly contract hours","hrs",0.5],["bh","Bonus hours per month","hrs",0.5],["bm","Bonus multiplier","×",0.05],["sa","Shift allowance","%",0.5],["o1","Overtime first rate","×",0.05],["ot","Hours at first rate (weekday)","hrs",0.5],["o2","Overtime higher rate (Sun/BH)","×",0.05]];
+let FIX={...FIXDEF};(o=>{if(o&&typeof o==="object")for(const k in FIXDEF){const n=Number(o[k]);if(isFinite(n)&&n>=0)FIX[k]=n}})(store.get("payFix",null));
+let hr=Number(store.get("payHr",null));
+if(!isFinite(hr)||hr<=0){const old=store.get("shiftPay",null);hr=old&&isFinite(old.hr)?Number(old.hr):10}
+let ot=store.get("payOT",null);
+if(!Array.isArray(ot)){const old=store.get("shiftPayOT",[]);const t=iso(new Date());ot=(Array.isArray(old)?old:[]).map(e=>({d:t,sun:!!e.sun,h:Number(e.h)||0}))}
+ot=ot.filter(e=>e&&typeof e.d==="string").map(e=>({d:e.d,sun:!!e.sun,h:Number(e.h)||0}));
+const saveOt=()=>store.set("payOT",ot);
+const eur=n=>"€"+(isFinite(n)?n:0).toLocaleString("en-IE",{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=x=>{const n=parseFloat(x);return isFinite(n)?n:0};
+let a=FIX.sa/100;
+function otPay(e){const r15=hr*FIX.o1*(1+a),r2=hr*FIX.o2*(1+a),h=Math.max(0,e.h);
+  if(e.sun)return{pay:h*r2,txt:`${h} hrs × ${FIX.o2}×`};
+  const x=Math.min(h,FIX.ot),y=Math.max(h-FIX.ot,0);return{pay:x*r15+y*r2,txt:`${x} hrs × ${FIX.o1}×`+(y?` + ${y} hrs × ${FIX.o2}×`:"")}}
+const base=()=>{const reg=hr*FIX.mh,bon=hr*FIX.bh*FIX.bm,before=reg+bon,allow=before*a;return{reg,bon,before,allow,total:before+allow}};
+
+let leave=store.get("leave",[]);leave=(Array.isArray(leave)?leave:[]).filter(e=>e&&typeof e.d==="string").map(e=>({d:e.d,h:Number(e.h)||12}));
+let allow=store.get("leaveAllow",{});if(typeof allow!=="object"||!allow)allow={};
+const saveLeave=()=>{store.set("leave",leave);store.set("leaveAllow",allow)};
+let worked=new Set((v=>Array.isArray(v)?v.filter(x=>typeof x==="string"):[])(store.get("bhWorked",[])));
+const saveWorked=()=>store.set("bhWorked",[...worked]);
+const manualOn=k=>leave.some(e=>e.d===k);
+const isXmas=(d,n)=>d.getMonth()===11&&d.getDate()===n;
+function autoLeave(y){const out=[];
+  for(let d=new Date(y,0,1);d.getFullYear()===y;d=addDays(d,1)){const k=iso(d);if(manualOn(k)||!startsOn(d))continue;
+    if(isXmas(d,24))out.push({d:k,h:12,kind:"co",note:"Company holiday"});
+    else if(isXmas(d,25))out.push({d:k,h:4,kind:"co",note:"Christmas Day · company gives 8 hrs"})}
+  return out}
+const yearLeave=y=>leave.filter(e=>e.d.startsWith(y+"-")).map(e=>({...e,kind:"manual",note:""})).concat(autoLeave(y)).sort((a,b)=>a.d<b.d?-1:1);
+const leaveEntry=k=>yearLeave(fromIso(k).getFullYear()).find(e=>e.d===k);
+const leaveOn=k=>!!leaveEntry(k);
+const isBhShift=k=>{const d=fromIso(k);return !!holidayName(d)&&!!startsOn(d)};
+// hours of a shift (by start date) that fall on a bank holiday: day 12; night 19-24 = 5, night 00-07 = 7
+const bhH=k=>{const d=fromIso(k),c=startsOn(d);if(!c)return 0;const t=!!holidayName(d),n=!!holidayName(addDays(d,1));return c==="day"?(t?12:0):(t?5:0)+(n?7:0)};
+let holYear=new Date().getFullYear();
+const shiftsTxt=h=>{const s=h/12;return Number.isInteger(s)?String(s):s.toFixed(1)};
+function holStats(y){const al=Number(allow[y])||0,t=iso(new Date());let taken=0,booked=0;
+  yearLeave(y).forEach(e=>{if(e.d<t)taken+=e.h;else booked+=e.h});
+  return{al,taken,booked,left:al-taken-booked}}
+const isDouble=d=>d.getDay()===0||!!holidayName(d);
+ot.forEach(e=>{if(isDouble(fromIso(e.d)))e.sun=true});
+// ---------- state ----------
+let view=new Date();view.setDate(1);let sel=new Set();
+let tab=store.get("tab","cal");if(!["cal","pay","hol"].includes(tab))tab="cal";
+const inMonth=s=>{const d=fromIso(s);return d.getFullYear()===view.getFullYear()&&d.getMonth()===view.getMonth()};
+const monthOt=()=>ot.map((e,i)=>({e,i})).filter(x=>inMonth(x.e.d)).sort((p,q)=>p.e.d<q.e.d?-1:1);
+
+function renderMonth(){
+  const y=view.getFullYear(),m=view.getMonth(),today=new Date();
+  $("month").textContent=view.toLocaleDateString("en-IE",{month:"long",year:"numeric"});
+  const otDays={};ot.forEach(e=>otDays[e.d]=(otDays[e.d]||0)+e.h);
+  let html=["M","T","W","T","F","S","S"].map(d=>`<div class="dow">${d}</div>`).join("");
+  const lead=(new Date(y,m,1).getDay()+6)%7;for(let i=0;i<lead;i++)html+=`<div class="cell blank"></div>`;
+  const len=new Date(y,m+1,0).getDate();let days=0,nights=0,hols="",holM=0;const yl=yearLeave(y);
+  for(let d=1;d<=len;d++){const date=new Date(y,m,d),c=code(date),s=startsOn(date),k=iso(date);
+    if(s==="day")days++;else if(s==="night")nights++;
+    const hol=holidayName(date);
+    if(hol){const[t,txt]=workTxt(date);hols+=`<li><span class="dt">${date.toLocaleDateString("en-IE",{weekday:"short",day:"numeric"})}</span><span style="flex:1">${hol}</span><span class="tag ${t}">${txt}</span></li>`}
+    const name={D:"day shift",N:"night shift",S:"night shift starts",E:"night shift ends","-":"off"}[c];
+    const lv=yl.some(e=>e.d===k),wk=!lv&&bhH(k)>0;if(lv)holM++;
+    html+=`<button type="button" data-d="${k}" class="cell ${c==="-"?"":c}${date.toDateString()===today.toDateString()?" today":""}${sel.has(k)?" sel":""}${hol?" bh":""}${lv?" lv":""}" aria-label="${fmtDay(date)}, ${name}${hol?", "+hol:""}${lv?", on holiday":""}${otDays[k]?", "+otDays[k]+" overtime hours":""}">${otDays[k]?'<span class="tg o">OT</span>':""}${hol?'<span class="tg b">BH</span>':""}${lv?'<span class="tg h">HOL</span>':""}${wk?'<span class="tg h" style="background:var(--ot)">2×</span>':""}<span>${d}</span></button>`}
+  $("grid").innerHTML=html;$("holList").innerHTML=hols;$("hols").hidden=!hols;
+  $("tDays").textContent=days;$("tNights").textContent=nights;$("tHours").textContent=(days+nights)*12;
+  $("tOt").textContent=monthOt().reduce((s,x)=>s+x.e.h,0);
+  $("tHolM").textContent=holM;const hs=holStats(y);$("tHolLeftLbl").textContent=`Holiday left ${y}`;
+  $("tHolLeft").textContent=hs.al?`${hs.left} hrs`:"–";
+  renderDay();
+}
+
+function renderDay(){
+  const ks=[...sel].sort();
+  if(!ks.length){$("dayInfo").textContent="No days selected. Tap days to select one or more.";$("dayAdd").hidden=true;$("dayHol").hidden=true;$("dayClear").hidden=true;return}
+  $("dayClear").hidden=false;$("dayAdd").hidden=false;
+  if(ks.length===1){const d=fromIso(ks[0]),[,txt]=workTxt(d),hol=holidayName(d),have=ot.filter(e=>e.d===ks[0]).reduce((s,e)=>s+e.h,0);
+    $("dayInfo").textContent=`${fmtDay(d)} · Rota: ${txt}${hol?" · "+hol:""}${isDouble(d)?" · 2× all hours":""}${(e=>e?` · On holiday (${e.h} hrs${e.kind==="manual"?"":", automatic"})`:"")(leaveEntry(ks[0]))}${(h=>h&&!leaveOn(ks[0])?` · ${h} hrs at double pay`:"")(bhH(ks[0]))}${have?` · ${have} OT hrs logged`:""}`}
+  else $("dayInfo").textContent=`${ks.length} days selected: ${ks.map(k=>fromIso(k).toLocaleDateString("en-IE",{day:"numeric",month:"short"})).join(", ")}`;
+  const canBook=ks.filter(k=>startsOn(fromIso(k))&&!leaveOn(k)),booked=ks.filter(manualOn);
+  const yr=fromIso(ks[0]).getFullYear(),hsl=holStats(yr);
+  $("dayHol").hidden=!(canBook.length||booked.length);
+  $("dayHolBook").hidden=!canBook.length;$("dayHolRm").hidden=!booked.length;
+  $("dayHolBook").textContent=`Book ${canBook.length} shift${canBook.length>1?"s":""} as holiday`;
+  $("dayHolRm").textContent=`Remove holiday (${booked.length})`;
+  const skip=ks.length-canBook.length-booked.length;
+  $("dayHolTxt").textContent=[canBook.length?`${canBook.length*12} hrs`:"",hsl.al?`${hsl.left} hrs left in ${yr}`:"",hsl.al&&canBook.length?`→ ${hsl.left-canBook.length*12} after booking`:"",skip?`${skip} off day${skip>1?"s":""} skipped`:""].filter(Boolean).join(" · ");
+  const h=num($("dayHrs").value);const tot=ks.reduce((s,k)=>s+otPay({sun:isDouble(fromIso(k)),h}).pay,0);
+  $("dayPay").textContent=eur(tot);
+  $("dayAddBtn").textContent=ks.length>1?`Add overtime to ${ks.length} days`:"Add overtime";
+}
+
+function renderStatus(){
+  const now=new Date(),h=now.getHours(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate()),yest=addDays(today,-1);
+  let on=null;
+  if(startsOn(today)==="day"&&h>=7&&h<19)on={t:"day",end:"19:00 today"};
+  else if(startsOn(today)==="night"&&h>=19)on={t:"night",end:"07:00 tomorrow"};
+  else if(startsOn(yest)==="night"&&h<7)on={t:"night",end:"07:00 this morning"};
+  const nc=$("nowChip");
+  if(on){nc.className="chip "+(on.t==="day"?"d":"n");nc.textContent=on.t==="day"?"D":"N";$("nowText").textContent=on.t==="day"?"On day shift":"On night shift";$("nowSub").textContent="Finishes "+on.end}
+  else{nc.className="chip o";nc.textContent="–";$("nowText").textContent="Off shift";$("nowSub").textContent=""}
+  for(let i=0;i<60;i++){const d=addDays(today,i),s=startsOn(d);if(!s)continue;
+    const st=new Date(d);st.setHours(s==="day"?7:19,0,0,0);if(st<=now)continue;
+    let run=1;while(startsOn(addDays(d,run))===s)run++;
+    const ch=$("nextChip");ch.className="chip "+(s==="day"?"d":"n");ch.textContent=s==="day"?"D":"N";
+    $("nextText").textContent=`${i===0?"Today":i===1?"Tomorrow":fmtDay(d)}, ${s==="day"?"day 07:00":"night 19:00"}`;
+    const hrs=Math.round((st-now)/36e5);
+    $("nextSub").textContent=`In ${hrs<48?hrs+" hours":Math.round(hrs/24)+" days"} · ${run} ${s} shift${run>1?"s":""} in a row`;break}
+}
+
+function renderPay(){
+  const b=base();
+  $("tm").textContent=eur(b.total);$("ta").textContent=eur(b.total*12);
+  const parts=[["Regular pay",b.reg,"var(--fg)"],["Bonus pay",b.bon,"var(--muted)"],["Shift allowance",b.allow,"var(--day)"]];
+  $("bar").innerHTML=parts.map(p=>`<div style="width:${b.total>0?p[1]/b.total*100:0}%;background:${p[2]}"></div>`).join("");
+  $("legend").innerHTML=parts.map(p=>`<span><i style="background:${p[2]}"></i>${p[0]}</span>`).join("");
+  $("rows").innerHTML=[[`Regular pay (${FIX.mh} hrs × ${eur(hr)})`,b.reg],[`Bonus pay (${FIX.bh} hrs × ${FIX.bm}×)`,b.bon],[`Shift allowance (${FIX.sa}%)`,b.allow]]
+    .map(r=>`<tr><td>${r[0]}</td><td class="n">${eur(r[1])}</td></tr>`).join("")+`<tr class="sum"><td>Normal monthly pay</td><td class="n">${eur(b.total)}</td></tr>`;
+  const list=monthOt();
+  $("otList").innerHTML=list.length?list.map(({e,i})=>`
+    <div class="ent" data-i="${i}">
+      <div class="top"><span class="when">${fmtDay(fromIso(e.d))}</span><span class="pay" data-pay></span></div>
+      <div class="mid"><input type="date" value="${e.d}" aria-label="Overtime date" data-act="d">
+        <div class="in"><input type="number" inputmode="decimal" step="0.5" min="0" value="${e.h}" aria-label="Overtime hours" data-act="h"><span>hrs</span></div></div>
+      <div class="seg"><button type="button" data-act="wk" aria-pressed="${!e.sun}">Weekday / Sat</button><button type="button" data-act="sun" aria-pressed="${e.sun}">Sunday / BH</button></div>
+      <div class="bot"><span data-txt></span><button type="button" class="small" data-act="del">Remove</button></div>
+    </div>`).join(""):`<div class="empty">No overtime logged for this month.</div>`;
+  otCalc();
+}
+
+function otCalc(){
+  let sum=0;
+  document.querySelectorAll(".ent").forEach(n=>{const r=otPay(ot[+n.dataset.i]);sum+=r.pay;n.querySelector("[data-pay]").textContent=eur(r.pay);n.querySelector("[data-txt]").textContent=r.txt});
+  $("otTotal").textContent=eur(sum);
+  let bhHrs=0,items="";const len=new Date(view.getFullYear(),view.getMonth()+1,0).getDate();
+  for(let i=1;i<=len;i++){const dt=new Date(view.getFullYear(),view.getMonth(),i),k=iso(dt),h=bhH(k);if(!h)continue;
+    const off=leaveOn(k),nm=holidayName(dt)||holidayName(addDays(dt,1)),st=startsOn(dt);
+    if(!off)bhHrs+=h;
+    items+=`<li><span><span class="dt">${fmtDay(dt)}</span> <span class="sub">${nm} · ${st} shift · ${off?"on holiday, no extra":h+" hrs double"}</span></span><b>${off?"–":"+"+eur(h*hr*(1+a))}</b></li>`}
+  const prem=bhHrs*hr*(1+a);
+  $("bhCard").hidden=!items;$("bhList").innerHTML=items;
+  $("tOtPay").textContent=eur(sum);$("tBhLbl").textContent=`Bank holiday extra${bhHrs?` (${bhHrs} hrs)`:""}`;$("tBhPay").textContent=eur(prem);
+  $("grand").textContent=eur(base().total+sum+prem);
+  renderYear();
+  $("grandLbl").textContent="Total pay for "+view.toLocaleDateString("en-IE",{month:"long",year:"numeric"});
+}
+
+function monthExtra(y,m){
+  const pre=`${y}-${String(m+1).padStart(2,"0")}-`;
+  const otp=ot.filter(e=>e.d.startsWith(pre)).reduce((t,e)=>t+otPay(e).pay,0);
+  let bh=0;const len=new Date(y,m+1,0).getDate();
+  for(let i=1;i<=len;i++){const k=pre+String(i).padStart(2,"0"),h=bhH(k);if(h&&!leaveOn(k))bh+=h}
+  return{otp,bhp:bh*hr*(1+a)}}
+function renderYear(){
+  const y=view.getFullYear(),nm=base().total,now=new Date();let T=0,O=0,B=0,rows="";
+  for(let m=0;m<12;m++){const x=monthExtra(y,m),t=nm+x.otp+x.bhp;T+=t;O+=x.otp;B+=x.bhp;
+    rows+=`<tr${y===view.getFullYear()&&m===view.getMonth()?' class="cur"':""}><td class="m">${new Date(y,m,1).toLocaleDateString("en-IE",{month:"short"})}</td><td class="n">${x.otp?eur(x.otp):"–"}</td><td class="n">${x.bhp?eur(x.bhp):"–"}</td><td class="n">${eur(t)}</td></tr>`}
+  rows+=`<tr class="sum"><td>Year</td><td class="n">${eur(O)}</td><td class="n">${eur(B)}</td><td class="n">${eur(T)}</td></tr>`;
+  $("yrTitle").textContent=`${y} gross pay`;$("yrTotal").textContent=eur(T);$("yrRows").innerHTML=rows}
+
+function renderHol(){
+  const y=holYear,s=holStats(y);$("holYear").textContent=`Holidays ${y}`;
+  if(document.activeElement!==$("hAllow"))$("hAllow").value=s.al||"";
+  $("hLeft").textContent=s.al?`${s.left} hrs`:"–";
+  $("hLeftSub").textContent=s.al?`= ${shiftsTxt(s.left)} shifts of 12 hrs${s.left<0?" · over your allowance":""}`:"Enter your holiday hours below to start.";
+  $("hA").textContent=s.al;$("hT").textContent=s.taken;$("hB").textContent=s.booked;$("hS").textContent=shiftsTxt(s.left);
+  const now=new Date(),yl=yearLeave(y);let run=s.al,rows="";
+  for(let m=0;m<12;m++){const pre=`${y}-${String(m+1).padStart(2,"0")}-`;const ls=yl.filter(e=>e.d.startsWith(pre));const h=ls.reduce((t,e)=>t+e.h,0);run-=h;
+    rows+=`<tr${now.getFullYear()===y&&now.getMonth()===m?' class="cur"':""}><td class="m">${new Date(y,m,1).toLocaleDateString("en-IE",{month:"short"})}</td><td class="n">${ls.length}</td><td class="n">${h}</td><td class="n">${s.al?run:"–"}</td></tr>`}
+  $("hMonths").innerHTML=rows;
+  const list=yl;
+  $("hList").innerHTML=list.length?list.map(e=>{const d=fromIso(e.d),st=startsOn(d);
+    const btn=e.kind==="manual"?`<button type="button" class="small" data-rm="${e.d}">Remove</button>`:"";
+    return`<li><span><span class="dt">${fmtDay(d)}</span> <span class="sub">${st?st+" shift":"no shift"} · ${e.h} hrs${e.note?" · "+e.note:""}${e.kind==="manual"?"":" · automatic"}</span></span>${btn}</li>`}).join(""):'<li class="empty">No holidays booked this year.</li>';
+}
+
+let fixEditing=false;
+function renderFix(){
+  $("fixView").innerHTML=FIXINFO.map(([k,l,u])=>`<div><span>${l}</span><b>${FIX[k]}${u==="%"?"%":u==="×"?"×":" "+u}</b></div>`).join("");
+  $("fixView").hidden=fixEditing;$("fixForm").hidden=!fixEditing;$("fixBtns").hidden=!fixEditing;$("fixEdit").hidden=fixEditing;
+  if(fixEditing&&!$("fixForm").contains(document.activeElement))$("fixForm").innerHTML=FIXINFO.map(([k,l,u,st])=>`<div class="field"><label for="fx_${k}">${l}</label><div class="in"><input id="fx_${k}" data-k="${k}" type="number" inputmode="decimal" step="${st}" min="0" value="${FIX[k]}"><span>${u}</span></div></div>`).join("");
+  document.querySelectorAll(".saTxt").forEach(n=>n.textContent=FIX.sa);
+  $("otRule").textContent=`Weekday or Saturday: first ${FIX.ot} hours at ${FIX.o1}×, then ${FIX.o2}×. Sunday or bank holiday: every hour at ${FIX.o2}×. ${FIX.sa}% shift allowance on top.`;
+}
+function fillPay(skip){if(skip!=="hr")$("hr").value=+hr.toFixed(4);if(skip!=="yr")$("yr").value=+(hr*FIX.mh*12).toFixed(2)}
+const renderAll=()=>{renderMonth();renderPay();renderHol()};
+
+function setTab(t){tab=t;store.set("tab",t);$("viewCal").hidden=t!=="cal";$("viewPay").hidden=t!=="pay";$("viewHol").hidden=t!=="hol";$("monthbar").hidden=t==="hol";
+  $("tabCal").setAttribute("aria-pressed",t==="cal");$("tabPay").setAttribute("aria-pressed",t==="pay");$("tabHol").setAttribute("aria-pressed",t==="hol");if(t==="hol")renderHol()}
+function setCrew(c){crew=c;store.set("crewSel",c);$("title").firstChild.textContent=c+" Shift";document.querySelectorAll("#crews button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.crew===c));renderMonth();renderStatus()}
+function addOt(d,h){ot.push({d,sun:isDouble(fromIso(d)),h});saveOt()}
+
+// ---------- events ----------
+document.querySelectorAll("#crews button").forEach(b=>b.addEventListener("click",()=>setCrew(b.dataset.crew)));
+$("tabCal").addEventListener("click",()=>setTab("cal"));
+$("tabPay").addEventListener("click",()=>setTab("pay"));
+$("tabHol").addEventListener("click",()=>setTab("hol"));
+$("dayHolBook").addEventListener("click",()=>{[...sel].forEach(k=>{if(startsOn(fromIso(k))&&!leaveOn(k))leave.push({d:k,h:12})});saveLeave();sel.clear();renderAll()});
+$("dayHolRm").addEventListener("click",()=>{leave=leave.filter(e=>!sel.has(e.d));saveLeave();sel.clear();renderAll()});
+$("dayClear").addEventListener("click",()=>{sel.clear();renderMonth()});
+$("hAllow").addEventListener("input",e=>{allow[holYear]=num(e.target.value);saveLeave();renderHol();renderMonth()});
+$("yPrev").addEventListener("click",()=>{holYear--;renderHol()});
+$("yNext").addEventListener("click",()=>{holYear++;renderHol()});
+$("yNow").addEventListener("click",()=>{holYear=new Date().getFullYear();renderHol()});
+$("hList").addEventListener("click",e=>{const b=e.target.closest("button[data-rm]");if(!b)return;leave=leave.filter(x=>x.d!==b.dataset.rm);saveLeave();renderAll()});
+$("prev").addEventListener("click",()=>{view.setMonth(view.getMonth()-1);renderAll()});
+$("next").addEventListener("click",()=>{view.setMonth(view.getMonth()+1);renderAll()});
+$("today").addEventListener("click",()=>{view=new Date();view.setDate(1);renderAll()});
+$("grid").addEventListener("click",e=>{const c=e.target.closest("button[data-d]");if(!c)return;const k=c.dataset.d;if(sel.has(k))sel.delete(k);else sel.add(k);renderMonth();$("dayPanel").scrollIntoView({block:"nearest"})});
+$("dayHrs").addEventListener("input",renderDay);
+$("dayAddBtn").addEventListener("click",()=>{const h=num($("dayHrs").value);if(!sel.size||h<=0)return;[...sel].sort().forEach(k=>addOt(k,h));sel.clear();renderAll()});
+let tx=null;
+$("grid").addEventListener("touchstart",e=>{tx=e.touches[0].clientX},{passive:true});
+$("grid").addEventListener("touchend",e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(dx)>50){view.setMonth(view.getMonth()+(dx<0?1:-1));renderAll()}});
+$("addOt").addEventListener("click",()=>{
+  const t=new Date();const d=(t.getFullYear()===view.getFullYear()&&t.getMonth()===view.getMonth())?t:new Date(view);
+  addOt(iso(d),12);renderAll();const ins=$("otList").querySelectorAll('input[data-act="h"]');ins[ins.length-1]?.focus()});
+const list=$("otList");
+list.addEventListener("click",e=>{const b=e.target.closest("button[data-act]");if(!b)return;const i=+b.closest(".ent").dataset.i,act=b.dataset.act;
+  if(act==="del")ot.splice(i,1);else ot[i].sun=act==="sun";saveOt();renderAll()});
+list.addEventListener("input",e=>{const t=e.target,act=t.dataset.act;if(act!=="h")return;ot[+t.closest(".ent").dataset.i].h=num(t.value);saveOt();otCalc();renderMonth()});
+list.addEventListener("change",e=>{const t=e.target;if(t.dataset.act!=="d"||!t.value)return;const i=+t.closest(".ent").dataset.i;ot[i].d=t.value;ot[i].sun=isDouble(fromIso(t.value));saveOt();
+  const nd=fromIso(t.value);if(!inMonth(t.value)){view=new Date(nd.getFullYear(),nd.getMonth(),1)}renderAll()});
+["hr","yr"].forEach(id=>{$(id).addEventListener("input",e=>{const n=num(e.target.value);hr=id==="yr"?n/(FIX.mh*12):n;store.set("payHr",hr);fillPay(id);renderPay();renderDay()});$(id).addEventListener("blur",()=>fillPay())});
+$("fixEdit").addEventListener("click",()=>{fixEditing=true;renderFix();$("fx_mh")?.focus()});
+$("fixDone").addEventListener("click",()=>{fixEditing=false;renderFix()});
+$("fixReset").addEventListener("click",()=>{FIX={...FIXDEF};a=FIX.sa/100;store.set("payFix",FIX);$("fixForm").innerHTML="";fixEditing=true;document.activeElement?.blur();renderFix();fillPay();renderAll()});
+$("fixForm").addEventListener("input",e=>{const k=e.target.dataset.k;if(!k)return;FIX[k]=Math.max(0,num(e.target.value));a=FIX.sa/100;store.set("payFix",FIX);renderFix();fillPay();renderPay();renderDay()});
+$("reset").addEventListener("click",()=>{hr=10;store.set("payHr",hr);fillPay();renderPay();renderDay()});
+
+setCrew(crew);renderFix();fillPay();renderPay();renderHol();setTab(tab);
+setInterval(renderStatus,60000);
+}
+</script>
+<script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
+</body>
+</html>
